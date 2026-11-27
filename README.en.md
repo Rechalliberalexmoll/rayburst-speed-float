@@ -70,11 +70,11 @@ Use the compiler that ships with .NET Framework, no SDK required:
 
 ```powershell
 & "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe" `
-  /target:winexe /optimize+ /out:RayburstSpeedFloat.exe `
+  /target:winexe /optimize+ /win32icon:RayburstSpeedFloat.ico /out:RayburstSpeedFloat.exe `
   /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll SpeedFloat.cs
 ```
 
-The output is a single ~30 KB exe with no third-party DLL dependencies.
+The output is a single ~80 KB exe (icon included) with no third-party DLL dependencies.
 
 To change the look: the palette follows Rayburst (accent + light/dark) and the surface colors are derived from the accent by `Palette.From(accent, dark)`; skip the config read in `ApplyPalette` to hard-code one. Size and font sizes are constants at the top of `FloatWindow` (`W` / `H` / `PadX` / `Radius` and the `Font` fields); the trend threshold lives in `Trend()`.
 
@@ -82,6 +82,8 @@ To change the look: the palette follows Rayburst (accent + light/dark) and the s
 
 ```
 SpeedFloat.cs            Single-file source (widget + custom-drawn settings panel)
+RayburstSpeedFloat.ico   App icon, 16-256 px
+assets/icon.png          Icon preview; assets/make_icon.py renders it
 RayburstSpeedFloat.exe   Prebuilt binary attached to the latest release
 assets/widget.png        Screenshot of the widget
 assets/settings.png      Screenshot of the settings panel

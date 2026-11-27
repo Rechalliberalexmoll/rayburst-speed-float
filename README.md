@@ -70,11 +70,11 @@ Rayburst 内嵌 [aria2-next](https://github.com/AnInsomniacy/aria2-next) 作为�
 
 ```powershell
 & "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe" `
-  /target:winexe /optimize+ /out:RayburstSpeedFloat.exe `
+  /target:winexe /optimize+ /win32icon:RayburstSpeedFloat.ico /out:RayburstSpeedFloat.exe `
   /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll SpeedFloat.cs
 ```
 
-产出是单个 exe（约 30 KB），不依赖任何第三方 DLL。
+产出是单个 exe（约 80 KB，含多尺寸图标），不依赖任何第三方 DLL。
 
 想改外观的话：配色默认跟随 Rayburst（主色 + 深浅），层次色由 `Palette.From(accent, dark)` 从主色推导，想写死就在 `ApplyPalette` 里跳过配置读取；尺寸和字号是 `FloatWindow` 顶部的常量（`W` / `H` / `PadX` / `Radius` 与几个 `Font` 字段），趋势判定阈值在 `Trend()` 里。
 
@@ -82,6 +82,8 @@ Rayburst 内嵌 [aria2-next](https://github.com/AnInsomniacy/aria2-next) 作为�
 
 ```
 SpeedFloat.cs            单文件源码（浮窗 + 自绘设置面板）
+RayburstSpeedFloat.ico   应用图标（16–256 px 多尺寸）
+assets/icon.png          图标预览；assets/make_icon.py 是生成脚本
 RayburstSpeedFloat.exe   预编译产物
 assets/widget.png        浮窗截图
 assets/settings.png      设置面板截图
