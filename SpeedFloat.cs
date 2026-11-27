@@ -16,17 +16,53 @@ namespace RayburstSpeedFloat
 {
     internal static class Program
     {
+        internal const string WindowTitle = "RayburstSpeedFloat";
+        private const string MutexName = @"Local\RayburstSpeedFloat.SingleInstance";
+
+        internal static readonly uint AttentionMessage =
+            RegisterWindowMessage("RayburstSpeedFloat.Attention");
+
         [DllImport("user32.dll")]
         private static extern bool SetProcessDPIAware();
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern uint RegisterWindowMessage(string name);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr FindWindow(string className, string windowName);
+        [DllImport("user32.dll")]
+        private static extern bool ShowWindow(IntPtr hWnd, int cmd);
+        [DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(IntPtr hWnd);
+        [DllImport("user32.dll")]
+        private static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
         [STAThread]
         private static void Main()
         {
-            try { SetProcessDPIAware(); }
-            catch { }
-            Application.EnableVisualStyles();
-            Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new FloatWindow());
+            bool createdNew;
+            using (Mutex mutex = new Mutex(true, MutexName, out createdNew))
+            {
+                if (!createdNew)
+                {
+                    NudgeRunningInstance();
+                    return;
+                }
+
+                try { SetProcessDPIAware(); }
+                catch { }
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+                Application.Run(new FloatWindow());
+                GC.KeepAlive(mutex);
+            }
+        }
+
+        private static void NudgeRunningInstance()
+        {
+            IntPtr hWnd = FindWindow(null, WindowTitle);
+            if (hWnd == IntPtr.Zero) return;
+            ShowWindow(hWnd, 5);
+            SetForegroundWindow(hWnd);
+            if (AttentionMessage != 0) PostMessage(hWnd, AttentionMessage, IntPtr.Zero, IntPtr.Zero);
         }
     }
 
@@ -370,6 +406,9 @@ namespace RayburstSpeedFloat
         private bool _dragging;
         private Point _dragFrom;
         private SettingsPopup _popup;
+        private readonly System.Windows.Forms.Timer _pulseTimer = new System.Windows.Forms.Timer();
+        private int _pulseTicks = 0;
+        private bool _pulseOn = false;
 
         private Palette _palette = Palette.Fallback();
         private Strings _strings = Strings.For(CultureInfo.CurrentUICulture.Name);
@@ -397,7 +436,7 @@ namespace RayburstSpeedFloat
         {
             _settings = Settings.Load();
 
-            Text = "RayburstSpeedFloat";
+            Text = Program.WindowTitle;
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.Manual;
             ShowInTaskbar = false;
@@ -417,6 +456,7 @@ namespace RayburstSpeedFloat
 
             _timer.Interval = 1000;
             _timer.Tick += delegate { PollAsync(); };
+            _pulseTimer.Tick += OnPulseTick;
             _timer.Start();
             PollAsync();
         }
@@ -829,6 +869,37 @@ namespace RayburstSpeedFloat
             if (_samples.Count > cap) _samples.RemoveRange(0, _samples.Count - cap);
         }
 
+        protected override void WndProc(ref Message m)
+        {
+            if (Program.AttentionMessage != 0 && m.Msg == (int)Program.AttentionMessage)
+            {
+                StartPulse();
+                return;
+            }
+            base.WndProc(ref m);
+        }
+
+        private void StartPulse()
+        {
+            _pulseTicks = 6;
+            _pulseOn = true;
+            _pulseTimer.Interval = 110;
+            _pulseTimer.Start();
+            Invalidate();
+        }
+
+        private void OnPulseTick(object sender, EventArgs e)
+        {
+            _pulseTicks--;
+            _pulseOn = !_pulseOn;
+            if (_pulseTicks <= 0)
+            {
+                _pulseTimer.Stop();
+                _pulseOn = false;
+            }
+            Invalidate();
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
@@ -841,7 +912,8 @@ namespace RayburstSpeedFloat
             DrawHeader(g);
             DrawFooter(g);
 
-            using (Pen border = new Pen(_border, 1f))
+            Color borderColor = _pulseOn ? Palette.Mix(_accent, _textMain, 0.2) : _border;
+            using (Pen border = new Pen(borderColor, _pulseOn ? 2f : 1f))
             using (GraphicsPath p = RoundedPath(new Rectangle(0, 0, Width - 1, Height - 1), Radius))
                 g.DrawPath(border, p);
         }
@@ -1099,6 +1171,7 @@ namespace RayburstSpeedFloat
             if (disposing)
             {
                 _timer.Dispose();
+                _pulseTimer.Dispose();
                 _fontSpeed.Dispose();
                 _fontSmall.Dispose();
                 _fontTiny.Dispose();
