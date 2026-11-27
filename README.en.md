@@ -22,6 +22,7 @@ Watching the main window while downloading is oddly compulsive: the number ticks
 - **Average reference line**: window average drawn as a dotted line, with average / peak / actual span in the footer
 - **Auto-scaling Y axis**: peak rounded up to a 1 / 2 / 5 / 10 step with 18% headroom; the ceiling decays slowly on the way down so the curve does not jump on every wobble
 - **Follows Rayburst's palette**: reads `colorScheme` (rayburst / amber / space / mint / rose / coral / glacier / evergreen / graphite / sakura), `customColorScheme` and `theme`, applying changes within about a second without a restart. `theme: auto` follows the Windows app light/dark setting
+- **UI language follows Rayburst**: reads its `locale` (`auto` resolves to the system language). Simplified Chinese / Traditional Chinese / English are supported; anything else falls back to English. Applied within about a second, no restart
 - **Topmost, frameless**: drag anywhere to move; position and preferences are remembered
 - **Custom-drawn settings panel** (right-click): time window, opacity 70–100%, upload-speed toggle, start with Windows, quit
 - **No false "offline" flicker**: data is fetched on a background thread and the offline state only appears after 3 consecutive failures, so a single timeout never flashes an error. Offline shows "—" on top, keeps the last curve, and distinguishes "not running" (cannot connect) from "not responding" (timeout)
@@ -56,7 +57,7 @@ Rayburst embeds [aria2-next](https://github.com/AnInsomniacy/aria2-next) as its 
 2. Polls `aria2.getGlobalStat` for `downloadSpeed` / `uploadSpeed` / `numActive` — once per second while downloads are active, every 4 s when idle
 3. Keeps the samples in memory and draws them as a line
 
-Each poll also checks the modification time of `config.json`; if it changed, `colorScheme` / `customColorScheme` / `theme` are re-read and the palette recomputed, so switching themes in Rayburst updates the widget within a second or two.
+Each poll also checks the modification time of `config.json`; if it changed, `colorScheme` / `customColorScheme` / `theme` and `locale` are re-read, and the palette and UI strings recomputed — so switching theme or language in Rayburst updates the widget within a second or two.
 
 Port and secret are read at runtime, so changing them in Rayburst needs no changes here.
 
@@ -92,7 +93,8 @@ assets/settings.png      Screenshot of the settings panel
 - History is kept in memory only — restarting clears it, nothing is written to disk
 - Only the **accent color and light/dark mode** are followed. Surface colors are derived from the accent, not taken from Material 3's full HCT tonal palette, so the shading will not match Rayburst's main window pixel for pixel
 - Rayburst-specific: depends on its `config.json` fields and its locally enabled RPC
-- The UI strings are Chinese-only for now, and so are the screenshots
+- UI language covers Simplified Chinese / Traditional Chinese / English only; other Rayburst locales fall back to English
+- The screenshots show the Chinese interface
 - The exe is not code-signed, so the first run may trigger a SmartScreen prompt ("More info" → "Run anyway")
 
 ## Credits

@@ -22,6 +22,7 @@
 - **均速参考线**：窗口内平均值用点线标出，配合底部「均 / 峰 / 实际覆盖时长」
 - **纵轴自动收敛**：峰值向上取 1 / 2 / 5 / 10 的整数刻度并留 18% 余量；峰值回落时缓慢降挡，避免曲线因抖动反复跳变
 - **配色跟随 Rayburst**：读取它的 `colorScheme`（rayburst / amber / space / mint / rose / coral / glacier / evergreen / graphite / sakura）、`customColorScheme` 与 `theme`，改动后约 1 秒内同步，不用重启；`theme` 为 `auto` 时跟随 Windows 的应用深浅色设置
+- **界面语言跟随 Rayburst**：读取它的 locale（uto 时取系统语言），支持简体中文 / 繁体中文 / 英文，其余语言回落到英文；改完约 1 秒内切换，同样不用重启
 - **置顶无边框**：可拖动，位置与偏好都会记住
 - **自绘设置面板**（右键）：时间窗、不透明度 70–100%、上传速度开关、开机自启、退出
 - **断连不误报**：取数在后台线程进行，连续 3 次失败才切到离线状态，单次请求超时不会闪出错误文字；离线时顶部显示「—」、保留最后一段曲线，并区分「未运行」（连不上）和「无响应」（超时）
@@ -56,7 +57,7 @@ Rayburst 内嵌 [aria2-next](https://github.com/AnInsomniacy/aria2-next) 作为�
 2. 轮询 `aria2.getGlobalStat` 取 `downloadSpeed` / `uploadSpeed` / `numActive`：有任务时每秒一次，空闲时 4 秒一次
 3. 把样本留在内存里画成折线
 
-同一轮轮询里还会检查 `config.json` 的修改时间，变了就重读 `colorScheme` / `customColorScheme` / `theme`，重算配色——所以你在 Rayburst 里换主题，浮窗一两秒内跟着变。
+同一轮轮询里还会检查 `config.json` 的修改时间，变了就重读 `colorScheme` / `customColorScheme` / `theme` / `locale`，重算配色与文案——所以你在 Rayburst 里换主题或语言，浮窗一两秒内跟着变。
 
 端口和密钥都是运行时读的，你在 Rayburst 里换了也不用改这里。
 
@@ -92,6 +93,7 @@ assets/settings.png      设置面板截图
 - 历史只在内存里，重启即清空，不落盘
 - 跟随的是**主色和深浅**：主色取自 Rayburst 的配色种子；背景、边框、文字等层次色是按主色推出来的近似值，不是 Material 3 的完整 HCT 色调表，所以深浅层次和 Rayburst 主窗口不会像素级一致
 - 仅适配 Rayburst：依赖它的 `config.json` 字段以及默认启用的本地 RPC
+- 界面语言只覆盖简体中文 / 繁体中文 / 英文三种；Rayburst 的其余语言会回落到英文
 - exe 未做代码签名，别人首次运行可能被 SmartScreen 拦一次（「更多信息」→「仍要运行」）
 
 ## 致谢

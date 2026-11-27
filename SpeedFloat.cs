@@ -95,6 +95,115 @@ namespace RayburstSpeedFloat
         }
     }
 
+    internal enum Lang { ZhHans, ZhHant, En }
+
+    internal sealed class Strings
+    {
+        public Lang Code;
+        public string Tag;
+        public string WindowSection;
+        public string OpacitySection;
+        public string ShowUpload;
+        public string Autostart;
+        public string Quit;
+        public string NotConfigured;
+        public string NotRunning;
+        public string NoResponse;
+        public string ParseError;
+
+        public string Minute(int n)
+        {
+            return Code == Lang.En ? n + "m" : n + " 分";
+        }
+
+        public string Task(int n)
+        {
+            if (Code == Lang.En) return n == 1 ? "1 task" : n + " tasks";
+            return n + (Code == Lang.ZhHant ? " 任務" : " 任务");
+        }
+
+        public string SpanSeconds(int n)
+        {
+            return Code == Lang.En ? "last " + n + "s" : "近 " + n + " 秒";
+        }
+
+        public string SpanMinutes(int n)
+        {
+            return Code == Lang.En ? "last " + n + "m" : "近 " + n + " 分";
+        }
+
+        public string Avg(string v)
+        {
+            return Code == Lang.En ? "avg " + v : "均 " + v;
+        }
+
+        public string Peak(string v)
+        {
+            return Code == Lang.En ? "peak " + v : "峰 " + v;
+        }
+
+        public static Strings For(string locale)
+        {
+            string l = (locale ?? "").ToLowerInvariant();
+            if (l.StartsWith("zh"))
+            {
+                if (l.Contains("tw") || l.Contains("hk") || l.Contains("hant")) return ZhHant();
+                return ZhHans();
+            }
+            return En();
+        }
+
+        private static Strings ZhHans()
+        {
+            Strings s = new Strings();
+            s.Code = Lang.ZhHans;
+            s.Tag = "zh-hans";
+            s.WindowSection = "时间窗";
+            s.OpacitySection = "不透明度";
+            s.ShowUpload = "显示上传速度";
+            s.Autostart = "开机自动启动";
+            s.Quit = "退出浮窗";
+            s.NotConfigured = "未找到 Rayburst 配置";
+            s.NotRunning = "Rayburst 未运行";
+            s.NoResponse = "Rayburst 无响应";
+            s.ParseError = "无法解析响应";
+            return s;
+        }
+
+        private static Strings ZhHant()
+        {
+            Strings s = new Strings();
+            s.Code = Lang.ZhHant;
+            s.Tag = "zh-hant";
+            s.WindowSection = "時間窗";
+            s.OpacitySection = "不透明度";
+            s.ShowUpload = "顯示上傳速度";
+            s.Autostart = "開機自動啟動";
+            s.Quit = "退出浮窗";
+            s.NotConfigured = "找不到 Rayburst 設定";
+            s.NotRunning = "Rayburst 未執行";
+            s.NoResponse = "Rayburst 無回應";
+            s.ParseError = "無法解析回應";
+            return s;
+        }
+
+        private static Strings En()
+        {
+            Strings s = new Strings();
+            s.Code = Lang.En;
+            s.Tag = "en";
+            s.WindowSection = "Window";
+            s.OpacitySection = "Opacity";
+            s.ShowUpload = "Show upload speed";
+            s.Autostart = "Start with Windows";
+            s.Quit = "Quit widget";
+            s.NotConfigured = "Rayburst config not found";
+            s.NotRunning = "Rayburst not running";
+            s.NoResponse = "Rayburst not responding";
+            s.ParseError = "Unexpected response";
+            return s;
+        }
+    }
     internal sealed class Palette
     {
         public bool Dark;
@@ -263,6 +372,8 @@ namespace RayburstSpeedFloat
         private SettingsPopup _popup;
 
         private Palette _palette = Palette.Fallback();
+        private Strings _strings = Strings.For(CultureInfo.CurrentUICulture.Name);
+        private int _statusCode = 0;
         private Color _accent = Color.FromArgb(0x9E, 0x74, 0xD5);
         private Color _bg = Color.FromArgb(0x17, 0x15, 0x1C);
         private Color _border = Color.FromArgb(0x31, 0x2B, 0x3D);
@@ -312,6 +423,7 @@ namespace RayburstSpeedFloat
 
         public Color Accent { get { return _accent; } }
         public Palette Palette { get { return _palette; } }
+        public Strings L10n { get { return _strings; } }
         public bool ShowUploadValue { get { return _settings.ShowUpload; } }
         public int WindowMinutesValue { get { return _settings.WindowMinutes; } }
         public int OpacityValue { get { return _settings.OpacityPercent; } }
@@ -525,14 +637,19 @@ namespace RayburstSpeedFloat
                 m = Regex.Match(json, "\"theme\"\\s*:\\s*\"([^\"]*)\"");
                 if (m.Success) theme = m.Groups[1].Value;
 
+                string locale = "";
+                m = Regex.Match(json, "\"locale\"\\s*:\\s*\"([^\"]*)\"");
+                if (m.Success) locale = m.Groups[1].Value;
+
                 bool dark = theme == "dark" || (theme == "auto" && SystemPrefersDark());
                 Palette next = Palette.From(Palette.FromHex(seed), dark);
-                if (next.SameAs(_palette)) return;
+                Strings strings = Strings.For(LocaleOrDefault(locale));
+                if (next.SameAs(_palette) && strings.Tag == _strings.Tag) return;
 
                 bool applied = false;
                 try
                 {
-                    BeginInvoke((MethodInvoker)delegate { ApplyPalette(next); });
+                    BeginInvoke((MethodInvoker)delegate { ApplyAppearance(next, strings); });
                     applied = true;
                 }
                 catch { }
@@ -541,15 +658,33 @@ namespace RayburstSpeedFloat
             catch { }
         }
 
-        private void ApplyPalette(Palette p)
+        private static string LocaleOrDefault(string locale)
+        {
+            if (string.IsNullOrEmpty(locale) || locale == "auto") return CultureInfo.CurrentUICulture.Name;
+            return locale;
+        }
+
+        private string Reason(int code)
+        {
+            Strings s = _strings;
+            if (code == 1) return s.NotConfigured;
+            if (code == 2) return s.ParseError;
+            if (code == 3) return s.NotRunning;
+            if (code == 4) return s.NoResponse;
+            return "";
+        }
+
+        private void ApplyAppearance(Palette p, Strings s)
         {
             _palette = p;
+            _strings = s;
             _accent = p.Accent;
             _bg = p.Bg;
             _border = p.Border;
             _textMain = p.TextMain;
             _textDim = p.TextDim;
             if (BackColor != _bg) BackColor = _bg;
+            _status = Reason(_statusCode);
             Invalidate();
             if (_popup != null && !_popup.IsDisposed) _popup.Invalidate();
         }
@@ -564,14 +699,14 @@ namespace RayburstSpeedFloat
         private void Fetch()
         {
             Sample smp = null;
-            string reason = null;
+            int code = 0;
 
             try
             {
                 RefreshConfig(false);
                 if (!_configFound)
                 {
-                    reason = "未找到 Rayburst 配置";
+                    code = 1;
                 }
                 else
                 {
@@ -594,16 +729,16 @@ namespace RayburstSpeedFloat
                         resp = sr.ReadToEnd();
 
                     smp = ParseStat(resp);
-                    if (smp == null) reason = "无法解析响应";
+                    if (smp == null) code = 2;
                 }
             }
             catch (WebException we)
             {
-                reason = we.Status == WebExceptionStatus.ConnectFailure ? "Rayburst 未运行" : "Rayburst 无响应";
+                code = we.Status == WebExceptionStatus.ConnectFailure ? 3 : 4;
             }
             catch
             {
-                reason = "Rayburst 无响应";
+                code = 4;
             }
             finally
             {
@@ -612,12 +747,12 @@ namespace RayburstSpeedFloat
 
             try
             {
-                BeginInvoke((MethodInvoker)delegate { ApplyFetch(smp, reason); });
+                BeginInvoke((MethodInvoker)delegate { ApplyFetch(smp, code); });
             }
             catch { }
         }
 
-        private void ApplyFetch(Sample smp, string reason)
+        private void ApplyFetch(Sample smp, int code)
         {
             if (IsDisposed) return;
 
@@ -650,7 +785,8 @@ namespace RayburstSpeedFloat
                 if (_failCount >= 3)
                 {
                     _online = false;
-                    _status = reason;
+                    _statusCode = code;
+                    _status = Reason(code);
                 }
                 SetPollInterval(_failCount >= 3 ? IdleIntervalMs : ActiveIntervalMs);
             }
@@ -759,14 +895,14 @@ namespace RayburstSpeedFloat
                 }
                 double avg = n == 0 ? 0 : sum / n;
                 string span;
-                if (n < 60) span = "近 " + n + " 秒";
+                if (n < 60) span = _strings.SpanSeconds(n);
                 else
                 {
                     int mins = (int)Math.Round(n / 60.0);
                     if (mins > _settings.WindowMinutes) mins = _settings.WindowMinutes;
-                    span = "近 " + mins + " 分";
+                    span = _strings.SpanMinutes(mins);
                 }
-                left = "均 " + Fmt(avg) + "   峰 " + Fmt(peak) + "   " + span;
+                left = _strings.Avg(Fmt(avg)) + "   " + _strings.Peak(Fmt(peak)) + "   " + span;
             }
 
             using (SolidBrush b = new SolidBrush(_textDim))
@@ -775,7 +911,7 @@ namespace RayburstSpeedFloat
             Sample last = _samples.Count > 0 ? _samples[_samples.Count - 1] : null;
             if (_online && last != null && last.Active > 0)
             {
-                string right = last.Active + " 任务";
+                string right = _strings.Task(last.Active);
                 SizeF sz = g.MeasureString(right, _fontTiny);
                 using (SolidBrush b = new SolidBrush(_textDim))
                     g.DrawString(right, _fontTiny, b, W - PadX - sz.Width, H - 20);
@@ -1157,8 +1293,8 @@ namespace RayburstSpeedFloat
             using (GraphicsPath p = FloatWindow.RoundedPath(new Rectangle(0, 0, Width - 1, Height - 1), 12))
                 g.DrawPath(border, p);
 
-            DrawText(g, "时间窗", _fontSection, _textDim, new Rectangle(Pad, 12, Inner, 14), false);
-            DrawText(g, "不透明度", _fontSection, _textDim, new Rectangle(Pad, 66, Inner, 14), false);
+            DrawText(g, _owner.L10n.WindowSection, _fontSection, _textDim, new Rectangle(Pad, 12, Inner, 14), false);
+            DrawText(g, _owner.L10n.OpacitySection, _fontSection, _textDim, new Rectangle(Pad, 66, Inner, 14), false);
 
             for (int i = 0; i < _spots.Count; i++)
             {
@@ -1167,7 +1303,7 @@ namespace RayburstSpeedFloat
                 if (h.Kind == KindWindow)
                 {
                     bool sel = _owner.WindowMinutesValue == h.Value;
-                    DrawPill(g, h.Rect, h.Value + " 分", sel, hot);
+                    DrawPill(g, h.Rect, _owner.L10n.Minute(h.Value), sel, hot);
                 }
                 else if (h.Kind == KindOpacity)
                 {
@@ -1176,13 +1312,13 @@ namespace RayburstSpeedFloat
                 }
                 else if (h.Kind == KindUpload)
                 {
-                    DrawText(g, "显示上传速度", _fontRow, hot ? _textMain : _textMid,
+                    DrawText(g, _owner.L10n.ShowUpload, _fontRow, hot ? _textMain : _textMid,
                         new Rectangle(h.Rect.Left, h.Rect.Top, h.Rect.Width - 46, h.Rect.Height), false);
                     DrawToggle(g, new Rectangle(PW - Pad - 34, h.Rect.Top + 2, 34, 18), _owner.ShowUploadValue, hot);
                 }
                 else if (h.Kind == KindAutostart)
                 {
-                    DrawText(g, "开机自动启动", _fontRow, hot ? _textMain : _textMid,
+                    DrawText(g, _owner.L10n.Autostart, _fontRow, hot ? _textMain : _textMid,
                         new Rectangle(h.Rect.Left, h.Rect.Top, h.Rect.Width - 46, h.Rect.Height), false);
                     DrawToggle(g, new Rectangle(PW - Pad - 34, h.Rect.Top + 2, 34, 18), _owner.AutostartValue, hot);
                 }
@@ -1194,7 +1330,7 @@ namespace RayburstSpeedFloat
                         using (SolidBrush b = new SolidBrush(Color.FromArgb(26, _danger)))
                             g.FillPath(b, qp);
                     }
-                    DrawText(g, "退出浮窗", _fontRow, hot ? _danger : _textMid, h.Rect, false);
+                    DrawText(g, _owner.L10n.Quit, _fontRow, hot ? _danger : _textMid, h.Rect, false);
                 }
             }
 
