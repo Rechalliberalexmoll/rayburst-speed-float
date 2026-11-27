@@ -1,5 +1,7 @@
 # Rayburst Speed Float
 
+**简体中文** | [English](README.en.md)
+
 ![platform](https://img.shields.io/badge/platform-Windows-blue)
 ![framework](https://img.shields.io/badge/.NET%20Framework-4.0%2B-512BD4)
 ![license](https://img.shields.io/badge/license-MIT-green)
@@ -70,7 +72,7 @@ Rayburst 内嵌 [aria2-next](https://github.com/AnInsomniacy/aria2-next) 作为�
   /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll SpeedFloat.cs
 ```
 
-产出是单个 exe（约 24 KB），不依赖任何第三方 DLL。
+产出是单个 exe（约 30 KB），不依赖任何第三方 DLL。
 
 想改外观的话：配色默认跟随 Rayburst（主色 + 深浅），层次色由 `Palette.From(accent, dark)` 从主色推导，想写死就在 `ApplyPalette` 里跳过配置读取；尺寸和字号是 `FloatWindow` 顶部的常量（`W` / `H` / `PadX` / `Radius` 与几个 `Font` 字段），趋势判定阈值在 `Trend()` 里。
 
